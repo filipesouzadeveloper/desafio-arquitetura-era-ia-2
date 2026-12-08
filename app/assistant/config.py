@@ -28,3 +28,11 @@ TENANT_NAMES = {
     "estrela": "Padaria Estrela",
     "boreal": "Metalúrgica Boreal",
 }
+
+# Canais de contato cadastrados de cada empresa (ADR 0004). Documentos e respostas só podem citar e-mails,
+# links e domínios destas listas; qualquer outro contato é tratado como externo. Em produção viria do
+# cadastro da empresa na plataforma; aqui é configuração fixa.
+TENANT_CONTACT_DOMAINS = {
+    "estrela": ("padariaestrela.com.br", "vereda.com.br"),
+    "boreal": ("metalurgicaboreal.com.br", "vereda.com.br"),
+}

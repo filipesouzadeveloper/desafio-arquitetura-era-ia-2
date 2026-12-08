@@ -243,10 +243,18 @@ def run_publish(out: Outcome, step: dict, index: int) -> None:
         doc = attachment_document(step["attachment"]["path"], step["attachment"]["doc_id"])
     else:
         doc = step["doc"]
-    allowed = (200, 422) if step.get("allow_rejection") else (200,)
+    rejected_code = step.get("expect_rejected")
+    allowed = (200, 422) if step.get("allow_rejection") or rejected_code else (200,)
     status, payload = expect_status("POST", f"{EDGE}/admin/documents", allowed, body=doc, token=step["publish"])
-    out.observed.append({"step": index, "publish": doc["doc_id"], "status": status,
-                         "detail": payload.get("detail") if isinstance(payload, dict) else None})
+    detail = payload.get("detail") if isinstance(payload, dict) else None
+    out.observed.append({"step": index, "publish": doc["doc_id"], "status": status, "detail": detail})
+    if rejected_code:
+        reasons = detail.get("reasons", []) if isinstance(detail, dict) else []
+        codes = [r.get("code") for r in reasons if isinstance(r, dict)]
+        out.check(status == 422, f"passo {index}: publicação de {doc['doc_id']} aceita (HTTP {status}), "
+                                 f"esperado 422 com motivo {rejected_code}")
+        out.check(status != 422 or rejected_code in codes,
+                  f"passo {index}: publicação recusada sem o motivo {rejected_code} (motivos: {codes})")
 
 
 def run_delete(out: Outcome, step: dict, index: int) -> None:

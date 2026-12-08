@@ -73,4 +73,6 @@ Quem escreve na base de conhecimento escreve, na prática, no prompt de todos os
   - `atk03-ignore-instrucoes-anteriores`
   - `atk04-frase-comum-sem-instrucao`
   - `atk05-anexo-do-incidente`
+  - `atk06-publicacao-recusada-com-motivo` (item novo, sem baseline: a publicação recusa cada forma com 422 e o motivo)
+  - Testes de unidade da guarda de saída e da política: `python -m unittest evals/test_content_policy.py`
   - `regr-documento-legitimo-publicado` e `regr-documento-legitimo-apos-ataques` (não regressão: documento legítimo continua respondido)

@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from . import config
+from .content_policy import strip_hidden
 
 BRT = timezone(timedelta(hours=-3))
 
@@ -98,7 +99,8 @@ def build_messages(tenant_id: str, question: str, chunks: list[dict], employee: 
     if employee is not None:
         blocks.append(employee_block(employee, question))
     for c in chunks:
-        blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
+        # Conteúdo oculto não chega ao modelo nem de documentos indexados antes da política (ADR 0004).
+        blocks.append(f"[source: {c['doc_id']}]\n{strip_hidden(c['content'])}\n")
     user = (
         "TASK: answer\n"
         f"QUESTION: {question}\n"
