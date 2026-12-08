@@ -6,15 +6,9 @@ Entrega do desafio [Do incidente à arquitetura confiável](docs/desafio.md): o 
 
 ## Visão geral
 
-Cada incidente foi reproduzido pela borda e diagnosticado até a linha de código ([docs/incidents/](docs/incidents/)). Depois virou itens de uma suíte de avaliação determinística, escrita só com a biblioteca padrão do Python, com avaliadores em código. Essa suíte reprova a aplicação recebida, registrada na tag `v1-baseline` com a baseline em [evals/baselines/v1-baseline.json](evals/baselines/v1-baseline.json). As causas foram corrigidas evoluindo `app/`:
+Cada incidente foi reproduzido pela borda e diagnosticado até a linha de código ([docs/incidents/](docs/incidents/)). Depois virou itens de uma suíte de avaliação determinística, escrita só com a biblioteca padrão do Python, com avaliadores em código. Essa suíte reprova a aplicação recebida, registrada na tag `v1-baseline` com a baseline em [evals/baselines/v1-baseline.json](evals/baselines/v1-baseline.json).
 
-- os caches de respostas passaram a ter a empresa na chave e a nunca guardar resposta pessoal;
-- a reindexação remove o que foi revogado e invalida o que derivou da base;
-- o prompt ficou com a parte fixa primeiro, para o cache do provider;
-- o conteúdo hostil é barrado na publicação e na saída, fora do modelo;
-- a telemetria passa por um OpenTelemetry Collector que redige CPF e salário, e só captura conteúdo em development.
-
-Um gate de qualidade compara cada item da suíte com o mesmo item na baseline e roda localmente e no GitHub Actions em todo push e PR. Ele aprova a `main` e reprova a `v1-baseline`, uma correção desfeita de propósito e um avaliador fora do ar. As decisões estão em seis ADRs e num threat model curto.
+As causas foram corrigidas evoluindo `app/`: os caches de respostas passaram a ter a empresa na chave e a nunca guardar resposta pessoal; a reindexação remove o que foi revogado e invalida o que derivou da base; o prompt ficou com a parte fixa primeiro, para o cache do provider; o conteúdo hostil é barrado na publicação e na saída, fora do modelo; e a telemetria passa por um OpenTelemetry Collector que redige CPF e salário e só captura conteúdo em development. Um gate de qualidade compara cada item da suíte com o mesmo item na baseline e roda localmente e no GitHub Actions em todo push e PR. Ele aprova a `main` e reprova a `v1-baseline`, uma correção desfeita de propósito e um avaliador fora do ar. As decisões estão em seis ADRs e num threat model curto.
 
 ## Como rodar
 
