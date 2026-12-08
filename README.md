@@ -1,5 +1,11 @@
 # Do incidente à arquitetura confiável: IA em produção num assistente de RH
 
+> **Gate e CI** (em construção; o README da entrega completo vem a seguir)
+>
+> - Comando: `python evals/gate.py` (regras em [evals/README.md](evals/README.md#gate-de-qualidade)); workflow em [.github/workflows/gate.yml](.github/workflows/gate.yml)
+> - Execução aprovada na main: <https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/actions/runs/48139673552>
+> - Execução reprovada por uma correção desfeita de propósito ([PR #1](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/pull/1), reverte o INC-01): <https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/actions/runs/48139285619> — `gate: REPROVADO (3 itens de incidente falhando)`
+
 Cache, RAG, observabilidade, avaliação e segurança a partir de seis incidentes reais
 
 ## Descrição
