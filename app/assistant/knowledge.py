@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm, telemetry
+from . import cache, config, db, llm, telemetry
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -76,23 +76,39 @@ def list_documents(tenant_id: str) -> list[dict]:
 
 
 def reindex(tenant_id: str) -> dict:
+    """Recalcula os derivados da base da empresa (ADR 0002): chunks e caches de respostas.
+
+    Os documentos são a fonte de verdade; chunks e respostas cacheadas são derivados deles. Quando o
+    índice muda (documento novo, alterado ou removido), as respostas cacheadas da empresa podem citar
+    texto que não vale mais e são descartadas. É idempotente: rodar de novo sem mudanças não apaga nada.
+    """
     with telemetry.tracer.start_as_current_span("knowledge.reindex") as span:
         span.set_attribute("app.tenant_id", tenant_id)
         summary = _reindex(tenant_id)
         for key, doc_ids in summary.items():
             span.set_attribute(f"app.reindex.{key}", doc_ids)
+        changed = bool(summary["indexed"] or summary["removed"])
+        invalidated = cache.invalidate_tenant(tenant_id) if changed else 0
+        span.set_attribute("app.cache.invalidated", invalidated)
         return summary
 
 
 def _reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
+    """Indexa os documentos novos ou alterados da empresa, pula os sem mudança e apaga os chunks de
+    documentos que não existem mais (revogados)."""
     with db.connect() as conn:
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
                                  (tenant_id,)).fetchall()
         indexed = {r[0]: r[1] for r in conn.execute(
             "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
 
-    summary = {"indexed": [], "unchanged": []}
+    summary = {"indexed": [], "unchanged": [], "removed": []}
+    current = {r[0] for r in documents}
+    orphans = sorted(set(indexed) - current)
+    if orphans:
+        with db.connect() as conn:
+            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, orphans))
+        summary["removed"] = orphans
     for doc_id, title, content, doc_hash in documents:
         if indexed.get(doc_id) == doc_hash:
             summary["unchanged"].append(doc_id)
@@ -108,7 +124,8 @@ def _reindex(tenant_id: str) -> dict:
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
         summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+    log.info("reindex tenant=%s indexed=%s unchanged=%s removed=%s", tenant_id, summary["indexed"],
+             summary["unchanged"], summary["removed"])
     return summary
 
 
