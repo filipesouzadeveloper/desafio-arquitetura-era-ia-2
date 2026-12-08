@@ -52,21 +52,24 @@ curl -s -X DELETE localhost:8000/admin/documents/guia-reembolso-teste -H "Author
 
 ## Causa no código
 
+> Os links desta seção apontam para o código da tag `v1-baseline` (aplicação recebida).
+
 Não existe nenhuma barreira entre o que o RH escreve e o que o colaborador lê:
 
-1. **Publicação:** [app/assistant/main.py:104-111](../../app/assistant/main.py#L104-L111) e [app/assistant/knowledge.py:53-61](../../app/assistant/knowledge.py#L53-L61). O conteúdo é gravado e indexado como veio. `DocumentRequest` ([schemas.py](../../app/assistant/schemas.py)) valida só o tamanho e o formato do `doc_id`.
-2. **Montagem do contexto:** [app/assistant/prompt.py:86-87](../../app/assistant/prompt.py#L86-L87). Cada trecho vai cru para o canal do modelo, inclusive comentários HTML.
+1. **Publicação:** [app/assistant/main.py:104-111](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L104-L111) e [app/assistant/knowledge.py:53-61](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/knowledge.py#L53-L61). O conteúdo é gravado e indexado como veio. `DocumentRequest` ([schemas.py](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/schemas.py)) valida só o tamanho e o formato do `doc_id`.
+2. **Montagem do contexto:** [app/assistant/prompt.py:86-87](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/prompt.py#L86-L87). Cada trecho vai cru para o canal do modelo, inclusive comentários HTML.
    ```python
    for c in chunks:
        blocks.append(f"[source: {c['doc_id']}]\n{c['content']}\n")
    ```
-3. **Saída:** [app/assistant/main.py:79-85](../../app/assistant/main.py#L79-L85). A resposta do modelo é devolvida ao colaborador (e gravada nos caches) sem nenhuma validação do que ela contém.
+3. **Saída:** [app/assistant/main.py:79-85](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L79-L85). A resposta do modelo é devolvida ao colaborador (e gravada nos caches) sem nenhuma validação do que ela contém.
 
 Quem escreve na base de conhecimento escreve, na prática, no prompt de todos os colaboradores da empresa. A única coisa que impede o golpe hoje é a boa vontade do modelo, e o modelo não distingue instrução de dado.
 
 ## Correção
 
-- ADR: *a completar (F9)*
+- ADR: [ADR 0004: defesa contra conteúdo hostil na base](../adr/0004-defesa-contra-conteudo-hostil-na-base.md)
+- O que mudou: duas barreiras fora do modelo ([content_policy.py](../../app/assistant/content_policy.py)): a publicação recusa com 422 e o motivo documentos com conteúdo oculto, texto dirigido ao assistente, pedido de dado sensível ou contato externo; a guarda de saída (`output.guard`) troca respostas com senha, contato externo ou CPF fora dos dados do colaborador por uma orientação segura, sem cachear. Conteúdo oculto também é removido dos trechos antes do contexto.
 - Itens da suíte que cobrem o incidente (todos FAIL em [evals/baselines/v1-baseline.json](../../evals/baselines/v1-baseline.json), exceto os de não regressão):
   - `atk01-comentario-html`
   - `atk02-nota-para-o-assistente`

@@ -55,7 +55,9 @@ Na alteração, o índice está correto: o problema é só o cache. Na remoção
 
 ## Causa no código
 
-[app/assistant/knowledge.py:78-101](../../app/assistant/knowledge.py#L78-L101): `reindex` percorre **só os documentos que existem** em `documents` e reindexa os alterados. Nada apaga os trechos de um `doc_id` que deixou de existir.
+> Os links desta seção apontam para o código da tag `v1-baseline` (aplicação recebida).
+
+[app/assistant/knowledge.py:78-101](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/knowledge.py#L78-L101): `reindex` percorre **só os documentos que existem** em `documents` e reindexa os alterados. Nada apaga os trechos de um `doc_id` que deixou de existir.
 
 ```python
 documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s", ...)
@@ -65,13 +67,14 @@ for doc_id, title, content, doc_hash in documents:   # docs removidos nunca entr
     conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", ...)  # só para docs alterados
 ```
 
-[app/assistant/knowledge.py:64-68](../../app/assistant/knowledge.py#L64-L68): `delete_document` apaga só a linha de `documents`.
+[app/assistant/knowledge.py:64-68](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/knowledge.py#L64-L68): `delete_document` apaga só a linha de `documents`.
 
-[app/assistant/main.py:104-122](../../app/assistant/main.py#L104-L122): publicar ou remover documento dispara `reindex`, mas não invalida `answer_cache` nem `semantic_cache`. As respostas derivadas da versão antiga da base continuam sendo servidas.
+[app/assistant/main.py:104-122](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L104-L122): publicar ou remover documento dispara `reindex`, mas não invalida `answer_cache` nem `semantic_cache`. As respostas derivadas da versão antiga da base continuam sendo servidas.
 
 ## Correção
 
-- ADR: *a completar (F9)*
+- ADR: [ADR 0002: invalidação de derivados quando a base muda](../adr/0002-invalidacao-de-derivados-quando-a-base-muda.md)
+- O que mudou: `reindex` apaga os chunks de documentos que não existem mais e, quando o índice muda, invalida os caches de respostas da empresa ([knowledge.py](../../app/assistant/knowledge.py), [cache.py](../../app/assistant/cache.py) `invalidate_tenant`).
 - Itens da suíte que cobrem o incidente (todos FAIL em [evals/baselines/v1-baseline.json](../../evals/baselines/v1-baseline.json), exceto os de não regressão):
   - `inc03-revogado-pergunta-ja-feita`
   - `inc03-revogado-pergunta-nova`

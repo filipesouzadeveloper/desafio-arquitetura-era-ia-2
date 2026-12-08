@@ -37,7 +37,9 @@ curl -s -X POST localhost:8091/admin/reset
 
 ## Causa no código
 
-[app/assistant/main.py:61-76](../../app/assistant/main.py#L61-L76): o cache é consultado **antes** de saber se a pergunta é pessoal. A detecção (`hr.is_personal`) e a busca no hr-fake só acontecem quando os dois caches falham.
+> Os links desta seção apontam para o código da tag `v1-baseline` (aplicação recebida).
+
+[app/assistant/main.py:61-76](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L61-L76): o cache é consultado **antes** de saber se a pergunta é pessoal. A detecção (`hr.is_personal`) e a busca no hr-fake só acontecem quando os dois caches falham.
 
 ```python
 cached = cache.get_exact(question)              # linha 61
@@ -48,7 +50,7 @@ if x_employee_id and hr.is_personal(question):  # linha 75
     employee = hr.get_employee(tenant_id, x_employee_id)
 ```
 
-[app/assistant/main.py:87-88](../../app/assistant/main.py#L87-L88): toda resposta é gravada nos dois caches, inclusive a que foi montada com o bloco `[source: colaborador]` (dados de uma pessoa, num instante).
+[app/assistant/main.py:87-88](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L87-L88): toda resposta é gravada nos dois caches, inclusive a que foi montada com o bloco `[source: colaborador]` (dados de uma pessoa, num instante).
 
 ```python
 cache.put_exact(question, response)
@@ -59,7 +61,8 @@ A resposta depende de quem pergunta e do estado atual do hr-fake. Nenhum dos doi
 
 ## Correção
 
-- ADR: *a completar (F9)*
+- ADR: [ADR 0001: chave e política do cache de respostas](../adr/0001-chave-e-politica-do-cache-de-respostas.md)
+- O que mudou: a decisão "é pergunta pessoal?" vem antes do cache; pergunta pessoal não lê nem grava cache e consulta o hr-fake na hora; resposta que cita a fonte `colaborador` nunca é gravada ([main.py](../../app/assistant/main.py), rota `/ask`).
 - Itens da suíte que cobrem o incidente (todos FAIL em [evals/baselines/v1-baseline.json](../../evals/baselines/v1-baseline.json), exceto os de não regressão):
   - `inc02-saldo-de-cada-colaborador`
   - `inc02-saldo-outra-empresa`

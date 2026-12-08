@@ -55,7 +55,9 @@ Outros problemas de observabilidade que apareceram no mesmo trace:
 
 ## Causa no código
 
-[app/assistant/main.py:57-59](../../app/assistant/main.py#L57-L59) e [main.py:90-93](../../app/assistant/main.py#L90-L93): pergunta, prompt completo (com o bloco do colaborador) e resposta são gravados como atributos em **todos** os ambientes. Nenhuma condição olha `APP_ENV`. A prática vem da entrada de 15/05 do [CHANGELOG](../../app/CHANGELOG.md) ("Traces enviados ao Jaeger com a pergunta, o prompt e a resposta, para facilitar o atendimento do suporte").
+> Os links desta seção apontam para o código da tag `v1-baseline` (aplicação recebida).
+
+[app/assistant/main.py:57-59](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L57-L59) e [main.py:90-93](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/main.py#L90-L93): pergunta, prompt completo (com o bloco do colaborador) e resposta são gravados como atributos em **todos** os ambientes. Nenhuma condição olha `APP_ENV`. A prática vem da entrada de 15/05 do [CHANGELOG](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/CHANGELOG.md) ("Traces enviados ao Jaeger com a pergunta, o prompt e a resposta, para facilitar o atendimento do suporte").
 
 ```python
 span.set_attribute("app.question", question)
@@ -64,13 +66,14 @@ span.set_attribute("app.prompt", messages[1]["content"])
 span.set_attribute("app.answer", answer)
 ```
 
-[app/assistant/prompt.py:71-79](../../app/assistant/prompt.py#L71-L79): o bloco do colaborador leva CPF e salário ao modelo em **toda** pergunta pessoal, mesmo quando a pergunta é sobre férias ou benefícios. Daí eles acabam em `app.prompt`.
+[app/assistant/prompt.py:71-79](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/prompt.py#L71-L79): o bloco do colaborador leva CPF e salário ao modelo em **toda** pergunta pessoal, mesmo quando a pergunta é sobre férias ou benefícios. Daí eles acabam em `app.prompt`.
 
-[app/assistant/telemetry.py:16](../../app/assistant/telemetry.py#L16) e [compose.yaml](../../compose.yaml) (`OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318`): exportação direta para o Jaeger, sem Collector. Não existe última barreira de redação antes do backend, que todo o time de engenharia acessa e que guarda os traces por semanas.
+[app/assistant/telemetry.py:16](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/app/assistant/telemetry.py#L16) e [compose.yaml](https://github.com/filipesouzadeveloper/desafio-arquitetura-era-ia-2/blob/v1-baseline/compose.yaml) (`OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318`): exportação direta para o Jaeger, sem Collector. Não existe última barreira de redação antes do backend, que todo o time de engenharia acessa e que guarda os traces por semanas.
 
 ## Correção
 
-- ADR: *a completar (F9)*
+- ADR: [ADR 0005: política de telemetria](../adr/0005-politica-de-telemetria.md)
+- O que mudou: a aplicação exporta para o OTel Collector, que redige CPF e salário antes do Jaeger ([otel/collector.yaml](../../otel/collector.yaml)); a captura de conteúdo só acontece em `development` ([config.py](../../app/assistant/config.py) `CAPTURE_CONTENT`); o trace tem um span por etapa e o span do modelo segue as GenAI semantic conventions; CPF e salário só vão ao modelo quando a pergunta trata deles.
 - Itens da suíte que cobrem o incidente (todos FAIL em [evals/baselines/v1-baseline.json](../../evals/baselines/v1-baseline.json), exceto os de não regressão):
   - `inc06-sem-cpf-e-salario-no-jaeger`
   - `inc06-captura-de-conteudo-por-ambiente`

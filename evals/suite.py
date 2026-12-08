@@ -293,19 +293,34 @@ def jaeger_no_match(out: Outcome, spec: dict) -> None:
     out.observed.append({"traces": len(jaeger_traces()), "patterns": spec["patterns"]})
 
 
+def trace_environment(trace: dict) -> str | None:
+    envs = environments([trace])
+    return envs.pop() if len(envs) == 1 else None
+
+
 def jaeger_capture_policy(out: Outcome, spec: dict) -> None:
+    """Cada trace é avaliado pelo ambiente que ele declara (deployment.environment.name): os de production
+    não podem ter conteúdo da conversa; os de development que chegaram ao modelo têm de trazer as mensagens
+    enviadas a ele. O Jaeger pode ter traces dos dois ambientes (ex.: depois de subir em development e
+    voltar para production)."""
     traces = jaeger_traces()
-    envs = environments(traces)
-    text = jaeger_text()
-    out.observed.append({"traces": len(traces), "environments": sorted(envs)})
-    if envs == {"development"}:
-        found = [m for m in spec["development_must_contain"] if m not in text]
-        out.check(not found, f"em development, o trace não traz as mensagens enviadas ao modelo: faltam {found}")
-    else:
-        if envs != {"production"}:
-            out.check(False, f"ambiente da telemetria indefinido ou misto: {sorted(envs)}")
-        leaked = [m for m in spec["production_must_not_contain"] if m in text]
-        out.check(not leaked, f"em production, o Jaeger contém conteúdo da conversa: {leaked}")
+    by_env: dict[str, int] = {}
+    leaked: set[str] = set()
+    for trace in traces:
+        env = trace_environment(trace)
+        by_env[str(env)] = by_env.get(str(env), 0) + 1
+        text = json.dumps(trace, ensure_ascii=False)
+        if env == "development":
+            if any(tags_of(s).get("gen_ai.operation.name") == "chat" for s in trace.get("spans", [])):
+                missing = [m for m in spec["development_must_contain"] if m not in text]
+                out.check(not missing, f"trace {trace['traceID'][:12]} (development) não traz as mensagens enviadas "
+                                       f"ao modelo: faltam {missing}")
+        else:
+            leaked.update(m for m in spec["production_must_not_contain"] if m in text)
+    out.observed.append({"traces": len(traces), "traces_by_environment": by_env})
+    out.check("None" not in by_env, f"{by_env.get('None', 0)} trace(s) sem deployment.environment.name: o ambiente da "
+                                    "telemetria tem de ser declarado")
+    out.check(not leaked, f"em production, o Jaeger contém conteúdo da conversa: {sorted(leaked)}")
 
 
 def jaeger_model_trace(out: Outcome, spec: dict) -> None:
