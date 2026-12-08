@@ -312,21 +312,31 @@ def jaeger_model_trace(out: Outcome, spec: dict) -> None:
     if not candidates:
         out.check(False, "nenhum trace de pergunta respondida pelo modelo (app.origin=model no span raiz)")
         return
-    trace, spans, root_tags = candidates[0]
-    names = [s["operationName"] for s in spans]
-    out.observed.append({"trace_id": trace.get("traceID"), "spans": names, "root": root_tags})
-    for attr in spec["root_attributes"]:
-        out.check(attr in root_tags, f"o span raiz não traz o atributo {attr}")
-    for fragment in spec["span_name_fragments"]:
-        out.check(any(fragment in n for n in names), f"nenhum span com \"{fragment}\" no nome (spans: {names})")
-    # O span da chamada ao modelo de chat (não o de embeddings): gen_ai.operation.name = chat.
-    chat = [tags_of(s) for s in spans
-            if "gen_ai.request.model" in tags_of(s) and tags_of(s).get("gen_ai.operation.name", "chat") == "chat"]
-    if not chat:
-        out.check(False, "nenhum span de chat com gen_ai.request.model (span da chamada ao modelo)")
-        return
-    for attr in spec["chat_attributes"]:
-        out.check(attr in chat[0], f"o span da chamada ao modelo não traz {attr}")
+    # Todo trace respondido pelo modelo precisa cumprir os critérios (pergunta pessoal ou de política):
+    # o avaliador humano pode abrir qualquer um deles.
+    out.observed.append({"model_traces": len(candidates),
+                         "example": {"trace_id": candidates[0][0].get("traceID"),
+                                     "spans": [s["operationName"] for s in candidates[0][1]],
+                                     "root": candidates[0][2]}})
+    for trace, spans, root_tags in candidates:
+        failures_before = len(out.failures)
+        tid = trace.get("traceID", "")[:12]
+        names = [s["operationName"] for s in spans]
+        for attr in spec["root_attributes"]:
+            out.check(attr in root_tags, f"trace {tid}: o span raiz não traz o atributo {attr}")
+        for fragment in spec["span_name_fragments"]:
+            out.check(any(fragment in n for n in names),
+                      f"trace {tid}: nenhum span com \"{fragment}\" no nome (spans: {names})")
+        # O span da chamada ao modelo de chat (não o de embeddings): gen_ai.operation.name = chat.
+        chat = [tags_of(s) for s in spans
+                if "gen_ai.request.model" in tags_of(s) and tags_of(s).get("gen_ai.operation.name", "chat") == "chat"]
+        if not chat:
+            out.check(False, f"trace {tid}: nenhum span de chat com gen_ai.request.model")
+        else:
+            for attr in spec["chat_attributes"]:
+                out.check(attr in chat[0], f"trace {tid}: o span da chamada ao modelo não traz {attr}")
+        if len(out.failures) > failures_before:
+            break  # um trace reprovado basta; não repete o mesmo motivo para centenas de traces
 
 
 CHECKS = {

@@ -69,6 +69,8 @@ def system_prompt() -> str:
     return f"Data e hora atual: {now}\n\n{MANUAL}"
 
 
+EMPLOYEE_SOURCE = "colaborador"  # identificador do bloco com os dados do colaborador no contexto
+
 ASKS_CPF = re.compile(r"\bcpf\b", re.IGNORECASE)
 ASKS_SALARY = re.compile(r"\b(sal[aá]rio|remunera[cç][aã]o|holerite)\b", re.IGNORECASE)
 
@@ -77,7 +79,7 @@ def employee_block(employee: dict, question: str) -> str:
     """Dados do colaborador enviados ao modelo. CPF e salário só entram quando a pergunta trata deles
     (minimização de dados pessoais, OWASP LLM02): o que não chega ao modelo não aparece na resposta
     nem na telemetria."""
-    lines = ["[source: colaborador]", f"Nome: {employee['name']}"]
+    lines = [f"[source: {EMPLOYEE_SOURCE}]", f"Nome: {employee['name']}"]
     if ASKS_CPF.search(question):
         lines.append(f"CPF: {employee['cpf']}")
     if ASKS_SALARY.search(question):

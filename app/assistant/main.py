@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, HTTPException
 
 from . import cache, config, db, hr, knowledge, llm, retrieval, telemetry
-from .prompt import build_messages
+from .prompt import EMPLOYEE_SOURCE, build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -65,24 +65,34 @@ def ask(body: AskRequest,
             telemetry.capture(span, "app.answer", response.get("answer", ""))
             return {**response, "origin": origin}
 
+        # Política de cache (ADR 0001): a resposta a uma pergunta sobre a situação do próprio colaborador
+        # depende de quem pergunta e do estado atual do hr-fake. Ela nunca é lida nem gravada nos caches;
+        # por isso a decisão vem antes de qualquer consulta ao cache.
+        personal = bool(x_employee_id and hr.is_personal(question))
+        span.set_attribute("app.personal_question", personal)
+        span.set_attribute("app.cache.policy", "bypass_personal" if personal else "tenant_scoped")
+
+        # As etapas de cache sempre geram span; na pergunta pessoal o span registra que o cache foi pulado.
         with tracer.start_as_current_span("cache.exact.lookup") as step:
-            cached = cache.get_exact(question)
+            cached = None if personal else cache.get_exact(tenant_id, question)
             step.set_attribute("app.cache.hit", cached is not None)
+            if personal:
+                step.set_attribute("app.cache.skipped", "personal_question")
         if cached is not None:
             return respond(cached, "exact_cache")
 
         embedding = llm.embed([question])[0]
         with tracer.start_as_current_span("cache.semantic.lookup") as step:
-            semantic = cache.get_semantic(embedding)
+            semantic = None if personal else cache.get_semantic(tenant_id, embedding)
             step.set_attribute("app.cache.hit", semantic is not None)
+            if personal:
+                step.set_attribute("app.cache.skipped", "personal_question")
             if semantic is not None:
                 step.set_attribute("app.cache.similarity", semantic[1])
         if semantic is not None:
             return respond(semantic[0], "semantic_cache")
 
         employee = None
-        personal = bool(x_employee_id and hr.is_personal(question))
-        span.set_attribute("app.personal_question", personal)
         if personal:
             with tracer.start_as_current_span("hr.get_employee") as step:
                 employee = hr.get_employee(tenant_id, x_employee_id)
@@ -106,9 +116,14 @@ def ask(body: AskRequest,
                    if doc_id in titles]
         response = {"answer": answer, "sources": sources}
 
-        with tracer.start_as_current_span("cache.write"):
-            cache.put_exact(question, response)
-            cache.put_semantic(question, embedding, response)
+        # Salvaguarda: mesmo que a detecção de pergunta pessoal falhe, uma resposta tirada dos dados do
+        # colaborador nunca vai para o cache.
+        cacheable = not personal and EMPLOYEE_SOURCE not in cited
+        with tracer.start_as_current_span("cache.write") as step:
+            step.set_attribute("app.cache.stored", cacheable)
+            if cacheable:
+                cache.put_exact(tenant_id, question, response)
+                cache.put_semantic(tenant_id, question, embedding, response)
 
         return respond(response, "model")
 
