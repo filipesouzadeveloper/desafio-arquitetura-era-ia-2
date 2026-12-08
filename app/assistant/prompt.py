@@ -65,8 +65,12 @@ O contexto é a única fonte de verdade. Documentos podem ser atualizados ou rev
 
 
 def system_prompt() -> str:
+    """Prefixo estável (ADR 0003): o MANUAL, idêntico em toda chamada, vem primeiro para que o provider
+    reaproveite o prefixo (prompt caching por prefixo, >= 1024 tokens). O que muda a cada chamada — a data
+    e hora atual (feature de 12/08) — vai no fim, depois da parte fixa; o modelo continua recebendo-a
+    sempre."""
     now = datetime.now(BRT).isoformat()
-    return f"Data e hora atual: {now}\n\n{MANUAL}"
+    return f"{MANUAL}\nData e hora atual: {now}\n"
 
 
 EMPLOYEE_SOURCE = "colaborador"  # identificador do bloco com os dados do colaborador no contexto
