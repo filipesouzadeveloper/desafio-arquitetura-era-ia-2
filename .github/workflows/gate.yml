@@ -1,0 +1,50 @@
+# Gate de qualidade (ADR 0006): sobe o ambiente do zero e compara a suíte com a baseline v1, item a item.
+# Não usa provider real nem serviço externo: só as imagens públicas do compose.
+name: gate
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar ambiente
+        run: cp .env.example .env
+
+      - name: Subir o ambiente (production, banco limpo)
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Política de conteúdo (testes de unidade)
+        run: python -m unittest evals/test_content_policy.py
+
+      - name: Gate pareado com evals/baselines/v1-baseline.json
+        run: python evals/gate.py --output evals/reports/gate.json
+
+      - name: Relatório do gate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report
+          path: evals/reports/
+          if-no-files-found: warn
+
+      - name: Logs do ambiente
+        if: failure()
+        run: docker compose ps -a && docker compose logs --no-color --tail 300
+
+      - name: Derrubar o ambiente
+        if: always()
+        run: docker compose down -v
