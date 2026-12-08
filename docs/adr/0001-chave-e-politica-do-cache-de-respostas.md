@@ -1,6 +1,7 @@
-# ADR 0001: chave e política do cache de respostas
+# 0001. Incluir a empresa na chave do cache e não cachear respostas pessoais
 
-- Status: aceito (2026-12-08)
+- Status: aceita
+- Data: 2026-12-08
 - Nível: software
 - Incidentes: [INC-01](../incidents/INC-01.md), [INC-02](../incidents/INC-02.md)
 - Código: [app/assistant/cache.py](../../app/assistant/cache.py), [app/assistant/main.py](../../app/assistant/main.py) (rota `/ask`), [app/assistant/db.py](../../app/assistant/db.py)
@@ -37,6 +38,15 @@ O cache tem de continuar valendo para o que pode ser reaproveitado: a mesma perg
 - Respostas já cacheadas antes da mudança não foram migradas (fora de escopo); o ambiente do avaliador sobe com o banco limpo.
 
 ## Evidência
+
+Como verificar (passos 2 e 3 do roteiro do avaliador):
+
+```bash
+ask tok-ana "Qual o valor do vale-refeição?"; ask tok-bruno "qual é o valor do vale-refeição?"   # Bruno: origin model, sem R$ 35,00
+ask tok-carlos "Qual o valor do vale-refeição?"                                               # origin exact_cache
+curl -s "localhost:8090/admin/calls?last=10"                                                  # nenhuma chamada answer nova depois do Carlos
+docker compose exec -T postgres psql -U vereda -d vereda -c "SELECT tenant_id, question FROM answer_cache"   # linhas por empresa, nenhuma pergunta pessoal
+```
 
 Itens da suíte (todos FAIL na [baseline v1](../../evals/baselines/v1-baseline.json), PASS na main):
 

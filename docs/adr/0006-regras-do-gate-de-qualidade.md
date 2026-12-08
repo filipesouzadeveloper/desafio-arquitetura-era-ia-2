@@ -1,6 +1,7 @@
-# ADR 0006: regras do gate de qualidade
+# 0006. Aprovar versões por comparação pareada com a baseline
 
-- Status: aceito (2026-12-08)
+- Status: aceita
+- Data: 2026-12-08
 - Nível: solução
 - Incidentes: todos (o gate impede que qualquer um volte)
 - Código: [evals/gate.py](../../evals/gate.py), [evals/suite.py](../../evals/suite.py), [evals/run.py](../../evals/run.py), [.github/workflows/gate.yml](../../.github/workflows/gate.yml), [evals/baselines/v1-baseline.json](../../evals/baselines/v1-baseline.json)
@@ -45,6 +46,14 @@ Se a baseline não puder ser lida, o gate sai com código 2. A baseline nunca é
 - Uma execução leva cerca de 1 min localmente e 1,5 min no CI.
 
 ## Evidência
+
+Como verificar (passo 8 do roteiro do avaliador):
+
+```bash
+docker compose down -v && docker compose up -d --build --wait && python evals/gate.py      # APROVADO, saída 0
+docker compose down -v && git checkout --no-overlay v1-baseline -- app && docker compose up -d --build --wait && python evals/gate.py   # REPROVADO
+git checkout --no-overlay main -- app && docker compose down -v && docker compose up -d --build --wait && docker compose stop app && python evals/gate.py   # REPROVADO (erro de avaliador)
+```
 
 - Main, ambiente limpo: `gate: APROVADO (34 itens passando; 18 corrigidos desde a baseline)`.
 - `app/` da `v1-baseline` com o `compose.yaml` e o `otel/` da main: `gate: REPROVADO (18 itens de incidente falhando)`, listando cada item com o motivo.

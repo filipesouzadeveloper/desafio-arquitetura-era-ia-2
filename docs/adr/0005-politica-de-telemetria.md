@@ -1,6 +1,7 @@
-# ADR 0005: política de telemetria (captura por ambiente e redação no Collector)
+# 0005. Capturar conteúdo só em development e redigir dados pessoais no Collector
 
-- Status: aceito (2026-12-08)
+- Status: aceita
+- Data: 2026-12-08
 - Nível: corporativa
 - Incidente: [INC-06](../incidents/INC-06.md) (OWASP LLM02, divulgação de informação sensível)
 - Código: [otel/collector.yaml](../../otel/collector.yaml), [compose.yaml](../../compose.yaml), [compose.dev.yaml](../../compose.dev.yaml), [app/assistant/config.py](../../app/assistant/config.py) (`CAPTURE_CONTENT`), [app/assistant/telemetry.py](../../app/assistant/telemetry.py) (`capture`), [app/assistant/llm.py](../../app/assistant/llm.py), [app/assistant/prompt.py](../../app/assistant/prompt.py) (`employee_block`)
@@ -52,6 +53,13 @@ Usa `error_mode: propagate`: se a redação falhar, o lote não é exportado (fa
 - **Residual:** a redação é por padrão. Um salário escrito em texto livre sem a palavra "Salário" logo antes (por exemplo, "você ganha R$ …"), um CPF sem formatação e sem a palavra "CPF" ou outro dado pessoal (endereço, saúde) não seriam redigidos se aparecessem em development. Em production o risco é menor porque não há captura de conteúdo. Logs da aplicação não passam pelo Collector e não registram conteúdo.
 
 ## Evidência
+
+Como verificar (passo 7 do roteiro do avaliador):
+
+```bash
+docker compose config | grep OTEL_EXPORTER_OTLP_ENDPOINT     # http://otel-collector:4318
+curl -s "localhost:16686/api/traces?service=vereda-assistant&limit=500" | grep -oE '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|4\.850,00|3\.200,00|7\.400,00|5\.950,00' | wc -l   # 0, em production e em development
+```
 
 Itens da suíte (todos FAIL na [baseline v1](../../evals/baselines/v1-baseline.json), PASS na main):
 

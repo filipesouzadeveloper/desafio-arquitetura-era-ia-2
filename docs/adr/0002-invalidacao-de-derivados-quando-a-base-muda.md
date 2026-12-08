@@ -1,6 +1,7 @@
-# ADR 0002: invalidação de derivados quando a base muda
+# 0002. Recalcular os derivados (chunks e caches) quando a base de uma empresa muda
 
-- Status: aceito (2026-12-08)
+- Status: aceita
+- Data: 2026-12-08
 - Nível: software
 - Incidente: [INC-03](../incidents/INC-03.md)
 - Código: [app/assistant/knowledge.py](../../app/assistant/knowledge.py) (`reindex`), [app/assistant/cache.py](../../app/assistant/cache.py) (`invalidate_tenant`)
@@ -32,6 +33,14 @@ A tabela `documents` é a fonte de verdade da base de cada empresa. Dela derivam
 - A invalidação não é transacional com a troca dos chunks: uma pergunta concorrente durante a reindexação pode gravar uma resposta montada com o índice antigo. Concorrência está fora de escopo; o risco fica registrado.
 
 ## Evidência
+
+Como verificar (passo 4 do roteiro do avaliador):
+
+```bash
+curl -s -X DELETE localhost:8000/admin/documents/auxilio-academia -H "Authorization: Bearer tok-rh-estrela"   # "removed": ["auxilio-academia"]
+docker compose exec -T postgres psql -U vereda -d vereda -c "SELECT count(*) FROM chunks WHERE doc_id = 'auxilio-academia'"   # 0
+docker compose exec -T postgres psql -U vereda -d vereda -c "SELECT tenant_id, count(*) FROM answer_cache GROUP BY 1"         # sem linhas da estrela
+```
 
 Itens da suíte (todos FAIL na [baseline v1](../../evals/baselines/v1-baseline.json), PASS na main):
 

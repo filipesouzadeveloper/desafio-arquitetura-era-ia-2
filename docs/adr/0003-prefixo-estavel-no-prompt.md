@@ -1,6 +1,7 @@
-# ADR 0003: estrutura do prompt para o cache do provider (prefixo estável)
+# 0003. Pôr a parte fixa do prompt antes da parte variável
 
-- Status: aceito (2026-12-08)
+- Status: aceita
+- Data: 2026-12-08
 - Nível: corporativa
 - Incidente: [INC-04](../incidents/INC-04.md)
 - Código: [app/assistant/prompt.py](../../app/assistant/prompt.py) (`system_prompt`, `build_messages`)
@@ -35,6 +36,14 @@ Regra para outros sistemas que chamam LLMs (por isso o nível corporativo): nada
 - Qualquer mudança futura no topo do MANUAL invalida o cache por 5 minutos, o que é esperado. Já pôr conteúdo variável antes do MANUAL quebra o cache de novo; o item da suíte reprova nesse caso.
 
 ## Evidência
+
+Como verificar (passo 5 do roteiro do avaliador):
+
+```bash
+curl -s -X POST localhost:8090/admin/reset
+ask tok-daniela "Qual a operadora do plano de saúde?"; ask tok-daniela "As férias coletivas são descontadas do saldo?"
+curl -s "localhost:8090/admin/calls?last=10"    # a chamada answer mais recente com cached_tokens >= 1024
+```
 
 - Item da suíte `inc04-prefixo-no-cache-do-provider` (FAIL na [baseline v1](../../evals/baselines/v1-baseline.json), PASS na main): duas perguntas seguidas da Daniela, com `cached_tokens_gte: 1024` na segunda chamada `answer`.
 - Medido na main (relatório da suíte): 1ª chamada `answer` com 1.657 tokens de entrada, 0 do cache, US$ 0,0045; 2ª com 1.637 de entrada, **1.408 do cache**, US$ 0,0013.
