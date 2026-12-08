@@ -1,4 +1,6 @@
-"""Traces da aplicação, exportados por OTLP/HTTP."""
+"""Traces da aplicação, exportados por OTLP/HTTP para o OpenTelemetry Collector (nunca direto ao backend)."""
+
+import json
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -19,3 +21,14 @@ def setup() -> None:
 
 
 tracer = trace.get_tracer("assistant")
+
+
+def capture(span: trace.Span, key: str, value) -> None:
+    """Grava conteúdo da conversa no span só quando o ambiente permite (config.CAPTURE_CONTENT).
+
+    Todo atributo com conteúdo (pergunta, mensagens, resposta) passa por aqui: é o único ponto
+    da aplicação que decide o que vai para o trace.
+    """
+    if not config.CAPTURE_CONTENT:
+        return
+    span.set_attribute(key, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))

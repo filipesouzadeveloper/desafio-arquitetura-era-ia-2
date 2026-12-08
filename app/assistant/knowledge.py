@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import config, db, llm, telemetry
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -76,6 +76,15 @@ def list_documents(tenant_id: str) -> list[dict]:
 
 
 def reindex(tenant_id: str) -> dict:
+    with telemetry.tracer.start_as_current_span("knowledge.reindex") as span:
+        span.set_attribute("app.tenant_id", tenant_id)
+        summary = _reindex(tenant_id)
+        for key, doc_ids in summary.items():
+            span.set_attribute(f"app.reindex.{key}", doc_ids)
+        return summary
+
+
+def _reindex(tenant_id: str) -> dict:
     """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
     with db.connect() as conn:
         documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",

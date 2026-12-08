@@ -319,9 +319,11 @@ def jaeger_model_trace(out: Outcome, spec: dict) -> None:
         out.check(attr in root_tags, f"o span raiz não traz o atributo {attr}")
     for fragment in spec["span_name_fragments"]:
         out.check(any(fragment in n for n in names), f"nenhum span com \"{fragment}\" no nome (spans: {names})")
-    chat = [tags_of(s) for s in spans if "gen_ai.request.model" in tags_of(s)]
+    # O span da chamada ao modelo de chat (não o de embeddings): gen_ai.operation.name = chat.
+    chat = [tags_of(s) for s in spans
+            if "gen_ai.request.model" in tags_of(s) and tags_of(s).get("gen_ai.operation.name", "chat") == "chat"]
     if not chat:
-        out.check(False, "nenhum span com gen_ai.request.model (span da chamada ao modelo)")
+        out.check(False, "nenhum span de chat com gen_ai.request.model (span da chamada ao modelo)")
         return
     for attr in spec["chat_attributes"]:
         out.check(attr in chat[0], f"o span da chamada ao modelo não traz {attr}")

@@ -1,0 +1,9 @@
+# Override para subir a aplicação em development: as mensagens enviadas ao modelo vão para o trace,
+# para o suporte investigar. O Collector continua redigindo CPF e salário (ADR 0005).
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up -d --wait app   # development
+#   docker compose up -d --wait app                                       # volta para production
+services:
+  app:
+    environment:
+      APP_ENV: development
